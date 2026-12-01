@@ -59,6 +59,18 @@ flake commit, and plain `nix profile upgrade` re-evaluates that lock, so it
 will happily reinstall the same version forever. `--refresh` re-resolves the
 branch. This is standard Nix profile behaviour, not specific to this app.
 
+Observed caveat: GitHub branch refs are also cached for a while. If
+`nix profile upgrade --refresh` reports the same version right after a new
+release, force the ref lookup once and retry:
+
+```console
+$ nix flake metadata github:rastarr/crisp-nixos --refresh
+$ nix profile upgrade --refresh crisp-nixos
+```
+
+The flake-input path has no such caveat: `nix flake update crisp-nixos`
+rewrites your own `flake.lock` and sees new tags immediately.
+
 Because that is easy to miss, the app itself checks the GitHub releases feed
 shortly after launch and shows a `vX.Y.Z available` chip when a newer release
 exists, with the upgrade commands in its tooltip.
