@@ -19,7 +19,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
 }
 
 export const listConversations = (page: number) =>
-  api<Conversation[]>("GET", `/website/{website_id}/conversation/${page}`);
+  api<Conversation[]>("GET", `/website/{website_id}/conversations/${page}`);
 
 export const getMessages = (sessionId: string, timestampBefore?: number) => {
   const q = timestampBefore ? `?timestamp_before=${timestampBefore}` : "";

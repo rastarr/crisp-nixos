@@ -65,8 +65,14 @@ export function connectRtm(handlers: RtmHandlers): () => void {
         socket.on(ns, activity);
       }
 
-      socket.on("disconnect", scheduleReconnect);
-      socket.on("connect_error", scheduleReconnect);
+      socket.on("disconnect", (reason?: string) => {
+        console.warn("[rtm] disconnect:", reason);
+        scheduleReconnect();
+      });
+      socket.on("connect_error", (err?: unknown) => {
+        console.warn("[rtm] connect_error:", err);
+        scheduleReconnect();
+      });
       socket.on("error", () => socket?.disconnect());
     } catch {
       scheduleReconnect();
