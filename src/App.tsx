@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
+import { listen } from "@tauri-apps/api/event";
 import {
   listConversations,
   getMessages,
@@ -100,12 +101,19 @@ export default function App() {
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState("");
   const [version, setVersion] = useState("");
+  const [updateVersion, setUpdateVersion] = useState("");
   const selectedRef = useRef<string | null>(null);
 
   useEffect(() => {
     getVersion()
       .then(setVersion)
       .catch(() => {});
+    const pending = listen<{ version: string }>("update-available", (event) => {
+      setUpdateVersion(event.payload.version);
+    });
+    return () => {
+      pending.then((unlisten) => unlisten()).catch(() => {});
+    };
   }, []);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -242,6 +250,14 @@ export default function App() {
         <span className="brand">
           Crisp for NixOS
           {version && <span className="version">v{version}</span>}
+          {updateVersion && (
+            <span
+              className="update-chip"
+              title={`v${updateVersion} is available.\n\nNixOS flake input:  nix flake update crisp-nixos\nnix profile:       nix profile upgrade --refresh crisp-nixos`}
+            >
+              v{updateVersion} available
+            </span>
+          )}
         </span>
         <nav className="tabs">
           {FILTERS.map((f) => (

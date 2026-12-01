@@ -27,12 +27,7 @@ customer chats without opening app.crisp.chat in a browser.
 
 ## Install (NixOS)
 
-```console
-$ nix run github:rastarr/crisp-nixos          # latest main
-$ nix run github:rastarr/crisp-nixos/v0.1.0   # pinned release tag
-```
-
-Or add the flake to your system config:
+Recommended: add the flake as an input, so updates track new releases.
 
 ```nix
 # flake.nix
@@ -41,6 +36,36 @@ inputs.crisp-nixos.url = "github:rastarr/crisp-nixos";
 # in environment.systemPackages or home.packages:
 inputs.crisp-nixos.packages.${pkgs.system}.default
 ```
+
+Quick paths without touching your config:
+
+```console
+$ nix run github:rastarr/crisp-nixos            # always latest, no install
+$ nix profile install github:rastarr/crisp-nixos
+```
+
+## Updating
+
+How you upgrade depends on how you installed:
+
+| Install method | Update command |
+| --- | --- |
+| Flake input (recommended) | `nix flake update crisp-nixos` then your normal rebuild |
+| `nix profile install` | `nix profile upgrade --refresh crisp-nixos` |
+| `nix run github:...` | nothing to do, always latest |
+
+The `--refresh` flag matters: `nix profile install` records a **locked**
+flake commit, and plain `nix profile upgrade` re-evaluates that lock, so it
+will happily reinstall the same version forever. `--refresh` re-resolves the
+branch. This is standard Nix profile behaviour, not specific to this app.
+
+Because that is easy to miss, the app itself checks the GitHub releases feed
+shortly after launch and shows a `vX.Y.Z available` chip when a newer release
+exists, with the upgrade commands in its tooltip.
+
+Releases are cut by pushing a `vX.Y.Z` tag; a workflow publishes the release
+page automatically. Both `--refresh` upgrades and `nix flake update` see
+tagged releases.
 
 The app needs credentials on first launch. Copy `config.example.json` to
 `~/.config/crisp-nixos/config.json`, fill in your plugin token keypair and

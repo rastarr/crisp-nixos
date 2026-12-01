@@ -59,6 +59,18 @@ body {
   vertical-align: middle;
 }
 
+.update-chip {
+  margin-left: 10px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+  cursor: help;
+}
+
 .tabs {
   display: flex;
   gap: 4px;

@@ -3,3 +3,4 @@
 
 pub mod crisp;
 pub mod rtm;
+pub mod update;

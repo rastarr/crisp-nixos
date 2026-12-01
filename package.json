@@ -1,7 +1,7 @@
 {
   "name": "crisp-nixos",
   "private": true,
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "Crisp operator inbox desktop client for NixOS (Tauri + React)",
   "type": "module",
   "scripts": {

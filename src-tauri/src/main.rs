@@ -10,7 +10,7 @@ use tauri::{
     Emitter, Manager, WindowEvent,
 };
 
-use crisp_nixos::{crisp, rtm};
+use crisp_nixos::{crisp, rtm, update};
 
 struct AppState {
     config: Mutex<Option<crisp::Config>>,
@@ -247,6 +247,23 @@ fn main() {
                         let _ = handle.emit(
                             "rtm-status",
                             serde_json::json!({ "status": "offline", "detail": e }),
+                        );
+                    }
+                }
+            });
+
+            // Tell the user when a newer release exists. A profile install
+            // pins a locked commit, so `nix profile upgrade` alone can never
+            // surface new versions.
+            let update_app = app.handle().clone();
+            let update_client = app.state::<AppState>().client.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                if let Some(latest) = update::latest_version(&update_client).await {
+                    if update::is_newer(&latest, env!("CARGO_PKG_VERSION")) {
+                        let _ = update_app.emit(
+                            "update-available",
+                            serde_json::json!({ "version": latest }),
                         );
                     }
                 }
