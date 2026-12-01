@@ -1,0 +1,267 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  listConversations,
+  getMessages,
+  sendMessageText,
+  markConversationRead,
+  setConversationState,
+} from "./api";
+import { connectRtm } from "./rtm";
+import type {
+  Conversation,
+  ConversationState,
+  CrispMessage,
+  RtmStatus,
+} from "./types";
+
+type Filter = "all" | ConversationState;
+const FILTERS: Filter[] = ["all", "new", "on-going", "pending", "resolved"];
+
+function conversationTitle(c: Conversation): string {
+  return c.meta?.nickname || c.meta?.email || c.session_id.slice(0, 8);
+}
+
+function formatTime(ts?: number): string {
+  if (!ts) return "";
+  return new Date(ts).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function messageText(m: CrispMessage): string {
+  if (m.type === "text" && typeof m.content === "string") return m.content;
+  return `[${m.type}]`;
+}
+
+export default function App() {
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [messages, setMessages] = useState<CrispMessage[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>("all");
+  const [rtmStatus, setRtmStatus] = useState<RtmStatus>("connecting");
+  const [error, setError] = useState<string | null>(null);
+  const [loadingList, setLoadingList] = useState(true);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [draft, setDraft] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const loadMessages = useCallback(async (sessionId: string) => {
+    setLoadingMessages(true);
+    try {
+      const msgs = await getMessages(sessionId);
+      setMessages(msgs);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setLoadingMessages(false);
+    }
+  }, []);
+
+  const loadConversations = useCallback(async (page: number, append: boolean) => {
+    try {
+      const batch = await listConversations(page);
+      setConversations((prev) => {
+        const base = append ? prev.filter((c) => !batch.some((b) => b.session_id === c.session_id)) : [];
+        return [...base, ...batch].sort((a, b) => b.updated_at - a.updated_at);
+      });
+      setError(null);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setLoadingList(false);
+    }
+  }, []);
+
+  const select = useCallback(
+    async (sessionId: string) => {
+      setSelected(sessionId);
+      setMessages([]);
+      await loadMessages(sessionId);
+      try {
+        await markConversationRead(sessionId);
+      } catch {
+        /* non-fatal */
+      }
+    },
+    [loadMessages],
+  );
+
+  const send = useCallback(async () => {
+    const text = draft.trim();
+    if (!text || !selected || sending) return;
+    setSending(true);
+    try {
+      await sendMessageText(selected, text);
+      setDraft("");
+      await loadMessages(selected);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setSending(false);
+    }
+  }, [draft, selected, sending, loadMessages]);
+
+  const resolve = useCallback(async () => {
+    if (!selected) return;
+    try {
+      await setConversationState(selected, "resolved");
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.session_id === selected ? { ...c, state: "resolved" as ConversationState } : c,
+        ),
+      );
+    } catch (e) {
+      setError(String(e));
+    }
+  }, [selected]);
+
+  // Initial load + RTM subscription (single socket for app lifetime).
+  useEffect(() => {
+    loadConversations(1, false);
+    const disconnect = connectRtm({
+      onStatus: setRtmStatus,
+      onSessionActivity: (_websiteId, sessionId) => {
+        // A conversation changed: refresh list order/state, and reload
+        // messages if the affected session is open.
+        loadConversations(1, false);
+        setSelected((current) => {
+          if (current === sessionId) loadMessages(sessionId);
+          return current;
+        });
+      },
+    });
+    return disconnect;
+  }, [loadConversations, loadMessages]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const visible = useMemo(
+    () => (filter === "all" ? conversations : conversations.filter((c) => c.state === filter)),
+    [conversations, filter],
+  );
+
+  const selectedConversation = conversations.find((c) => c.session_id === selected) ?? null;
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <span className="brand">Crisp for NixOS</span>
+        <nav className="tabs">
+          {FILTERS.map((f) => (
+            <button
+              key={f}
+              className={filter === f ? "tab active" : "tab"}
+              onClick={() => setFilter(f)}
+            >
+              {f}
+            </button>
+          ))}
+        </nav>
+        <div className="topbar-right">
+          <span className={`dot ${rtmStatus}`} title={`RTM: ${rtmStatus}`} />
+          <button className="ghost" onClick={() => loadConversations(1, false)}>
+            Refresh
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <div className="error-banner">
+          {error}
+          <button className="ghost" onClick={() => setError(null)}>
+            dismiss
+          </button>
+        </div>
+      )}
+
+      <main className="main">
+        <aside className="list">
+          {loadingList && <div className="placeholder">Loading conversations…</div>}
+          {!loadingList && visible.length === 0 && (
+            <div className="placeholder">No conversations.</div>
+          )}
+          {visible.map((c) => {
+            const unread = Object.values(c.unread ?? {}).some((n) => n > 0);
+            return (
+              <button
+                key={c.session_id}
+                className={selected === c.session_id ? "conv active" : "conv"}
+                onClick={() => select(c.session_id)}
+              >
+                <div className="conv-top">
+                  <span className="conv-name">{conversationTitle(c)}</span>
+                  <span className="conv-time">{formatTime(c.updated_at)}</span>
+                </div>
+                <div className="conv-bottom">
+                  <span className={`state-chip ${c.state}`}>{c.state}</span>
+                  {unread && <span className="unread">unread</span>}
+                </div>
+              </button>
+            );
+          })}
+          {conversations.length > 0 && (
+            <button className="ghost more" onClick={() => loadConversations(2, true)}>
+              Load more
+            </button>
+          )}
+        </aside>
+
+        <section className="chat">
+          {!selected && <div className="placeholder">Select a conversation.</div>}
+          {selected && (
+            <>
+              <div className="chat-header">
+                <span className="chat-title">
+                  {selectedConversation ? conversationTitle(selectedConversation) : selected}
+                </span>
+                {selectedConversation?.meta?.email && (
+                  <span className="chat-email">{selectedConversation.meta.email}</span>
+                )}
+                {selectedConversation && selectedConversation.state !== "resolved" && (
+                  <button className="ghost" onClick={resolve}>
+                    Resolve
+                  </button>
+                )}
+              </div>
+              <div className="messages">
+                {loadingMessages && <div className="placeholder">Loading…</div>}
+                {messages.map((m, i) => (
+                  <div key={m.fingerprint ?? i} className={`bubble-row ${m.from}`}>
+                    <div className={`bubble ${m.from}`}>
+                      <div className="bubble-user">{m.user?.nickname ?? m.from}</div>
+                      <div className="bubble-text">{messageText(m)}</div>
+                      <div className="bubble-time">{formatTime(m.timestamp)}</div>
+                    </div>
+                  </div>
+                ))}
+                <div ref={messagesEndRef} />
+              </div>
+              <div className="composer">
+                <textarea
+                  value={draft}
+                  placeholder="Reply as operator… (Enter to send, Shift+Enter for newline)"
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      send();
+                    }
+                  }}
+                />
+                <button disabled={sending || !draft.trim()} onClick={send}>
+                  {sending ? "Sending…" : "Send"}
+                </button>
+              </div>
+            </>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}

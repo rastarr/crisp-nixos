@@ -1,0 +1,82 @@
+# crisp-nixos
+
+Crisp (crisp.chat) operator inbox as a native desktop app for NixOS. Built
+with Tauri (Rust) + React. Not affiliated with Crisp IM SAS.
+
+Reads your workspace conversations through the official Crisp REST API and
+keeps them live through the RTM websocket API, so you can watch and answer
+customer chats without opening app.crisp.chat in a browser.
+
+## Features (v1)
+
+- Conversation list with state filters (new / on-going / pending / resolved)
+- Full message history per conversation
+- Reply to visitors as an operator
+- Mark conversations read, resolve conversations
+- Live updates over a single RTM websocket connection (no quota-burning polls)
+
+## Install (NixOS)
+
+```console
+$ nix run github:rastarr/crisp-nixos
+```
+
+Or add the flake to your system config:
+
+```nix
+# flake.nix
+inputs.crisp-nixos.url = "github:rastarr/crisp-nixos";
+
+# in environment.systemPackages or home.packages:
+inputs.crisp-nixos.packages.${pkgs.system}.default
+```
+
+The app needs credentials on first launch. Copy `config.example.json` to
+`~/.config/crisp-nixos/config.json`, fill in your plugin token keypair and
+website id, and `chmod 600` it. The exact steps are in
+[SETUP.md](SETUP.md) (takes ~5 minutes).
+
+## Development
+
+```console
+$ nix develop           # drops you in a shell with node, cargo, GTK/webkit deps
+$ npm install
+$ npm run tauri dev     # hot-reloading dev app
+```
+
+Build the packaged binary:
+
+```console
+$ nix build             # result/bin/crisp-nixos
+```
+
+On non-NixOS Linux: install node, rustup, and the debian-style package
+`libwebkit2gtk-4.1-dev` plus `build-essential`, then `npm install && npm run
+tauri dev`.
+
+## Configuration
+
+| Key          | Meaning                                       |
+| ------------ | --------------------------------------------- |
+| `identifier` | Marketplace plugin token identifier           |
+| `key`        | Marketplace plugin token key                  |
+| `website_id` | Crisp website (workspace) identifier          |
+
+Credentials are read from `~/.config/crisp-nixos/config.json` (override the
+path with the `CRISP_NIXOS_CONFIG` env var). The file never leaves your
+machine except in requests to `api.crisp.chat` and `app.relay.crisp.chat`.
+Never commit a real `config.json`; if a token leaks, roll it from the Crisp
+Marketplace dashboard (Tokens page), which revokes the old one immediately.
+
+Quota note: development tokens have a low daily REST quota (resettable on
+your Marketplace dashboard). Live updates come over the RTM websocket, which
+does not burn REST quota; the REST quota mostly funds loading history and
+sending replies.
+
+## Roadmap
+
+See [CHECKLIST.md](CHECKLIST.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE).

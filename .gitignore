@@ -1,0 +1,11 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+
+# Real credentials never enter the repo. See config.example.json + SETUP.md.
+config.json
+
+*.log
+.DS_Store
+scratchpad.txt
