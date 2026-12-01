@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 ACCENT = (240, 104, 47, 255)  # Crisp-ish orange
 
 
-def draw_icon(size: int) -> Image.Image:
+def draw_icon(size: int, badge: bool = False) -> Image.Image:
     s = size / 512  # design space is 512x512
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -39,6 +39,13 @@ def draw_icon(size: int) -> Image.Image:
         r = 26 * s
         d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=ACCENT)
 
+    if badge:
+        # Unread indicator: red disc with white ring, top-right corner.
+        cx, cy, r = 424 * s, 88 * s, 72 * s
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(255, 255, 255, 255))
+        r2 = 56 * s
+        d.ellipse((cx - r2, cy - r2, cx + r2, cy + r2), fill=(214, 48, 49, 255))
+
     return img
 
 
@@ -48,6 +55,7 @@ def main() -> None:
     draw_icon(512).resize((256, 256), Image.LANCZOS).save(f"{out}/128x128@2x.png")
     draw_icon(512).resize((128, 128), Image.LANCZOS).save(f"{out}/128x128.png")
     draw_icon(512).resize((32, 32), Image.LANCZOS).save(f"{out}/32x32.png")
+    draw_icon(512, badge=True).save(f"{out}/icon-unread.png")
     print(f"icons written to {out}/")
 
 

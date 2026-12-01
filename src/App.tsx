@@ -6,6 +6,9 @@ import {
   sendMessageText,
   markConversationRead,
   setConversationState,
+  setUnread,
+  hideWindow,
+  exitApp,
 } from "./api";
 import { connectRtm } from "./rtm";
 import { notifyVisitorMessage } from "./notif";
@@ -18,6 +21,47 @@ import type {
 
 type Filter = "all" | ConversationState;
 const FILTERS: Filter[] = ["all", "new", "on-going", "pending", "resolved"];
+
+interface MessageView {
+  kind: "bubble" | "system";
+  text: string;
+  url?: string;
+}
+
+/** Map every Crisp message type to something readable; system events are
+ * rendered as centred lines rather than bubbles. */
+function messageView(m: CrispMessage): MessageView {
+  const c = m.content as
+    | string
+    | { text?: string; name?: string; url?: string; namespace?: string; type?: string }
+    | null
+    | undefined;
+
+  if (typeof c === "string") {
+    return { kind: m.type === "event" || m.type === "note" ? "system" : "bubble", text: c };
+  }
+
+  switch (m.type) {
+    case "event":
+      return { kind: "system", text: c?.text ?? c?.namespace ?? "event" };
+    case "note":
+      return { kind: "system", text: c?.text ?? "note" };
+    case "file":
+      return { kind: "bubble", text: `📎 ${c?.name ?? "file"}`, url: c?.url };
+    case "animation":
+      return { kind: "bubble", text: "🎬 animation", url: c?.url };
+    case "audio":
+      return { kind: "bubble", text: "🎧 audio", url: c?.url };
+    case "picker":
+    case "field":
+    case "carousel":
+      return { kind: "bubble", text: c?.text ?? `[${m.type}]` };
+    case "text":
+      return { kind: "bubble", text: c?.text ?? "" };
+    default:
+      return { kind: "bubble", text: c?.text ?? `[${m.type ?? "message"}]` };
+  }
+}
 
 function conversationTitle(c: Conversation): string {
   return c.meta?.nickname || c.meta?.email || c.session_id.slice(0, 8);
@@ -33,10 +77,6 @@ function formatTime(ts?: number): string {
   });
 }
 
-function messageText(m: CrispMessage): string {
-  if (m.type === "text" && typeof m.content === "string") return m.content;
-  return `[${m.type}]`;
-}
 
 export default function App() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -147,13 +187,13 @@ export default function App() {
         // messages if the affected session is open.
         loadConversations(1, false);
         setSelected((current) => {
-          if (current === act.sessionId) loadMessages(act.sessionId);
+          if (current === act.session_id) loadMessages(act.session_id);
           return current;
         });
         // Notify about visitor messages that arrive out of view.
         if (
           act.from === "user" &&
-          (document.hidden || selectedRef.current !== act.sessionId)
+          (document.hidden || selectedRef.current !== act.session_id)
         ) {
           notifyVisitorMessage(act);
         }
@@ -172,6 +212,16 @@ export default function App() {
   );
 
   const selectedConversation = conversations.find((c) => c.session_id === selected) ?? null;
+
+  const unreadCount = useMemo(
+    () => conversations.filter((c) => Object.values(c.unread ?? {}).some((n) => n > 0)).length,
+    [conversations],
+  );
+
+  // Tray badge + tooltip follow the unread count.
+  useEffect(() => {
+    setUnread(unreadCount).catch(() => {});
+  }, [unreadCount]);
 
   return (
     <div className="app">
@@ -203,6 +253,20 @@ export default function App() {
           )}
           <button className="ghost" onClick={() => loadConversations(1, false)}>
             Refresh
+          </button>
+          <button
+            className="win-btn"
+            title="Hide to tray"
+            onClick={() => hideWindow().catch(() => {})}
+          >
+            &#8211;
+          </button>
+          <button
+            className="win-btn"
+            title="Quit Crisp for NixOS"
+            onClick={() => exitApp().catch(() => {})}
+          >
+            &#10005;
           </button>
         </div>
       </header>
@@ -267,15 +331,34 @@ export default function App() {
               </div>
               <div className="messages">
                 {loadingMessages && <div className="placeholder">Loading…</div>}
-                {messages.map((m, i) => (
-                  <div key={m.fingerprint ?? i} className={`bubble-row ${m.from}`}>
-                    <div className={`bubble ${m.from}`}>
-                      <div className="bubble-user">{m.user?.nickname ?? m.from}</div>
-                      <div className="bubble-text">{messageText(m)}</div>
-                      <div className="bubble-time">{formatTime(m.timestamp)}</div>
+                {messages.map((m, i) => {
+                  const view = messageView(m);
+                  const key = m.fingerprint ?? i;
+                  if (view.kind === "system") {
+                    return (
+                      <div key={key} className="system-row">
+                        <span>{view.text}</span>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div key={key} className={`bubble-row ${m.from}`}>
+                      <div className={`bubble ${m.from}`}>
+                        <div className="bubble-user">{m.user?.nickname ?? m.from}</div>
+                        <div className="bubble-text">
+                          {view.url ? (
+                            <a href={view.url} target="_blank" rel="noreferrer">
+                              {view.text}
+                            </a>
+                          ) : (
+                            view.text
+                          )}
+                        </div>
+                        <div className="bubble-time">{formatTime(m.timestamp)}</div>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
                 <div ref={messagesEndRef} />
               </div>
               <div className="composer">

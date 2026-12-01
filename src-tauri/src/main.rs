@@ -1,16 +1,16 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod crisp;
-
 use std::sync::{
     atomic::{AtomicBool, Ordering},
-    Mutex,
+    Arc, Mutex,
 };
 use tauri::{
     menu::{Menu, MenuItem},
-    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Manager, WindowEvent,
+    tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
+    Emitter, Manager, WindowEvent,
 };
+
+use crisp_nixos::{crisp, rtm};
 
 struct AppState {
     config: Mutex<Option<crisp::Config>>,
@@ -20,6 +20,9 @@ struct AppState {
 /// Whether a tray icon could be created. Close-to-tray is only enabled when
 /// a tray exists, otherwise closing would hide the window with no way back.
 struct TrayAvailable(AtomicBool);
+
+/// Live tray handle, so the frontend can update tooltip/icon for unread state.
+struct TrayHandle(Mutex<Option<TrayIcon>>);
 
 fn ensure_config(state: &AppState) -> Result<crisp::Config, String> {
     let mut guard = state.config.lock().map_err(|e| e.to_string())?;
@@ -47,6 +50,36 @@ async fn api_request(
     crisp::request(&state.client, &cfg, &method, &path, body).await
 }
 
+#[tauri::command]
+fn window_hide(window: tauri::Window) {
+    let _ = window.hide();
+}
+
+#[tauri::command]
+fn app_exit(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
+/// Tray reflects unread state: badge icon + tooltip with the count.
+#[tauri::command]
+fn set_unread(state: tauri::State<TrayHandle>, count: u32) {
+    let Ok(guard) = state.0.lock() else { return };
+    let Some(tray) = guard.as_ref() else { return };
+    let _ = tray.set_tooltip(Some(if count == 0 {
+        "Crisp for NixOS".to_string()
+    } else {
+        format!("Crisp for NixOS — {count} unread")
+    }));
+    let bytes: &[u8] = if count > 0 {
+        include_bytes!("../icons/icon-unread.png")
+    } else {
+        include_bytes!("../icons/icon.png")
+    };
+    if let Ok(img) = tauri::image::Image::from_bytes(bytes) {
+        let _ = tray.set_icon(Some(img));
+    }
+}
+
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -55,52 +88,69 @@ fn show_main_window(app: &tauri::AppHandle) {
     }
 }
 
+struct AppSink {
+    app: tauri::AppHandle,
+}
+
+impl rtm::RtmSink for AppSink {
+    fn status(&self, status: &str, detail: Option<String>) {
+        let _ = self.app.emit(
+            "rtm-status",
+            serde_json::json!({ "status": status, "detail": detail }),
+        );
+    }
+
+    fn activity(&self, payload: serde_json::Value) {
+        let _ = self.app.emit("rtm-activity", payload);
+    }
+}
+
 /// Tray creation panics rather than erroring when libayatana-appindicator3 is
 /// missing (libappindicator-sys dlopen failure). Catch it so the app still
 /// runs, just without a tray.
-fn try_build_tray(app: &tauri::App) -> bool {
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> tauri::Result<()> {
-        let show = MenuItem::with_id(app, "show", "Show", true, None::<&str>)?;
-        let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-        let menu = Menu::with_items(app, &[&show, &quit])?;
+fn try_build_tray(app: &tauri::App) -> Option<TrayIcon> {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+        || -> tauri::Result<TrayIcon> {
+            let show = MenuItem::with_id(app, "show", "Show", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show, &quit])?;
 
-        TrayIconBuilder::new()
-            .tooltip("Crisp for NixOS")
-            .icon(tauri::include_image!("icons/icon.png"))
-            .menu(&menu)
-            .show_menu_on_left_click(false)
-            .on_menu_event(|app, event| match event.id.as_ref() {
-                "show" => show_main_window(app),
-                "quit" => app.exit(0),
-                _ => {}
-            })
-            .on_tray_icon_event(|tray, event| {
-                if let TrayIconEvent::Click {
-                    button: MouseButton::Left,
-                    button_state: MouseButtonState::Up,
-                    ..
-                } = event
-                {
-                    show_main_window(tray.app_handle());
-                }
-            })
-            .build(app)?;
-
-        Ok(())
-    }));
+            TrayIconBuilder::new()
+                .tooltip("Crisp for NixOS")
+                .icon(tauri::include_image!("icons/icon.png"))
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show" => show_main_window(app),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show_main_window(tray.app_handle());
+                    }
+                })
+                .build(app)
+        },
+    ));
 
     match result {
-        Ok(Ok(())) => true,
+        Ok(Ok(tray)) => Some(tray),
         Ok(Err(e)) => {
             eprintln!("crisp-nixos: tray icon unavailable ({e}); close-to-tray disabled");
-            false
+            None
         }
         Err(_) => {
             eprintln!(
                 "crisp-nixos: tray icon unavailable (libayatana-appindicator3 not loadable); \
                  close-to-tray disabled. Install libayatana-appindicator to enable it."
             );
-            false
+            None
         }
     }
 }
@@ -125,12 +175,52 @@ fn main() {
             client,
         })
         .manage(TrayAvailable(AtomicBool::new(false)))
-        .invoke_handler(tauri::generate_handler![get_config, api_request])
+        .manage(TrayHandle(Mutex::new(None)))
+        .invoke_handler(tauri::generate_handler![
+            get_config,
+            api_request,
+            window_hide,
+            app_exit,
+            set_unread
+        ])
         .setup(|app| {
-            let ok = try_build_tray(app);
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_title(&format!(
+                    "Crisp for NixOS v{}",
+                    env!("CARGO_PKG_VERSION")
+                ));
+            }
+
+            let tray = try_build_tray(app);
             app.state::<TrayAvailable>()
                 .0
-                .store(ok, Ordering::Relaxed);
+                .store(tray.is_some(), Ordering::Relaxed);
+            if let Ok(mut guard) = app.state::<TrayHandle>().0.lock() {
+                *guard = tray;
+            }
+
+            // RTM lives in Rust: no webview websocket/CSP involvement.
+            let handle = app.handle().clone();
+            let rtm_client = app.state::<AppState>().client.clone();
+            tauri::async_runtime::spawn(async move {
+                match crisp::load_config() {
+                    Ok(cfg) => {
+                        rtm::run_forever(
+                            rtm_client,
+                            cfg,
+                            Arc::new(AppSink { app: handle.clone() }),
+                        )
+                        .await;
+                    }
+                    Err(e) => {
+                        let _ = handle.emit(
+                            "rtm-status",
+                            serde_json::json!({ "status": "offline", "detail": e }),
+                        );
+                    }
+                }
+            });
+
             Ok(())
         })
         .on_window_event(|window, event| {

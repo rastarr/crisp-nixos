@@ -41,3 +41,10 @@ export const markConversationRead = (sessionId: string) =>
 
 export const setConversationState = (sessionId: string, state: string) =>
   api<boolean>("PATCH", `/website/{website_id}/conversation/${sessionId}/state`, { state });
+
+/** Tray badge + tooltip reflect the unread count. */
+export const setUnread = (count: number) => invoke<void>("set_unread", { count });
+
+export const hideWindow = () => invoke<void>("window_hide");
+
+export const exitApp = () => invoke<void>("app_exit");

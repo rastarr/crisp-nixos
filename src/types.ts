@@ -45,3 +45,13 @@ export interface CrispMessage {
 }
 
 export type RtmStatus = "connecting" | "online" | "offline";
+
+/** Payload of a Crisp RTM event, as forwarded by the Rust side. */
+export interface RtmActivity {
+  website_id: string;
+  session_id: string;
+  from?: string;
+  type?: string;
+  content?: unknown;
+  user?: { nickname?: string };
+}

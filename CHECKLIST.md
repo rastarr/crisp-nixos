@@ -16,8 +16,13 @@ Milestone tracker for crisp-nixos. Update status as work lands.
 - [x] Smoke test against a real token: list + reply verified live
       (2026-12-01, reply confirmed received in the Crisp web app)
 - [x] First public commit pushed to github.com/rastarr/crisp-nixos
-- [ ] RTM websocket live (REST green; socket connection still failing
-      on the dev box — in-app error detail added, awaiting console output)
+- [x] RTM websocket live — moved to Rust (Engine.IO v4 over
+      tokio-tungstenite) after webview sockets kept failing; verified with
+      `cargo run --example rtm_probe`: connected + authenticated
+- [x] Message types rendered (event/note as system lines, file/animation/
+      audio as links) instead of raw placeholders
+- [x] In-app window controls (hide to tray / quit), version in window title
+- [x] Tray unread badge (icon swap + tooltip count)
 - [ ] README screenshot
 
 ## v2 — quality of life
@@ -25,7 +30,7 @@ Milestone tracker for crisp-nixos. Update status as work lands.
 - [x] Desktop notifications on new visitor messages
 - [x] System tray with close-to-tray (2026-12-01)
 - [ ] RTM fallback in Rust if webview-origin handshake is rejected
-- [ ] Attachment + image message rendering (v1 shows a [type] placeholder)
+- [ ] Inline image rendering (attachments currently link out)
 - [ ] Draft persistence per conversation
 - [ ] Multi-page conversation loading (proper infinite scroll)
 - [ ] Search conversations (REST search_query param)

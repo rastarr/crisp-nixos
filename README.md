@@ -13,9 +13,15 @@ customer chats without opening app.crisp.chat in a browser.
 - Full message history per conversation
 - Reply to visitors as an operator
 - Mark conversations read, resolve conversations
-- Live updates over a single RTM websocket connection (no quota-burning polls)
+- Live updates: RTM websocket handled **in Rust** (endpoint discovery +
+  Engine.IO v4), independent of the webview
+- All message types rendered: text, files/links, notes, and system events
+  shown as quiet status lines instead of placeholders
+- In-app window controls (hide to tray, quit) for window managers that draw
+  no decorations; the window title carries the version
 - System tray: closing the window keeps the app running (Show / Quit in the
-  tray menu); needs `libayatana-appindicator`, bundled by the flake
+  tray menu); needs `libayatana-appindicator`, bundled by the flake. Tray
+  icon shows an unread badge and tooltip count.
 - Desktop notifications for visitor messages that arrive while the window is
   hidden or on another conversation
 

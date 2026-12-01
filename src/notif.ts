@@ -3,7 +3,7 @@ import {
   requestPermission,
   sendNotification,
 } from "@tauri-apps/plugin-notification";
-import type { RtmActivity } from "./rtm";
+import type { RtmActivity } from "./types";
 
 let permissionKnown: boolean | null = null;
 
