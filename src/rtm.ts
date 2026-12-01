@@ -1,22 +1,32 @@
-import io from "socket.io-client";
-import { getConfig } from "./api";
+import io, { type Socket } from "socket.io-client";
+import { api, getConfig } from "./api";
 import type { RtmStatus } from "./types";
 
-// Crisp RTM relay speaks the Socket.IO v2 wire protocol; the official docs
-// pin socket.io-client@2.x, so keep the pinned version in package.json.
-const RTM_URL = "https://app.relay.crisp.chat";
+// RTM connection flow mirrors the official client (crisp-im/node-crisp-api):
+// 1. GET /plugin/connect/endpoints returns the host-affinity relay URL
+// 2. socket.io v4 client connects to that origin + path, websocket transport
+// 3. "authentication" emit carries { username, password, tier, events }
+
 const EVENT_NAMESPACES = ["message:send", "message:received", "message:updated"];
+
+export interface RtmActivity {
+  websiteId: string;
+  sessionId: string;
+  from?: string;
+  type?: string;
+  content?: unknown;
+  user?: { nickname?: string };
+}
 
 export interface RtmHandlers {
   onStatus: (status: RtmStatus, detail?: string) => void;
-  /** Any session-affecting event: refetch that conversation + its messages. */
-  onSessionActivity: (websiteId: string, sessionId: string) => void;
+  onSessionActivity: (activity: RtmActivity) => void;
 }
 
 function errText(err: unknown): string {
   if (err instanceof Error) return err.message;
   if (typeof err === "object" && err !== null) {
-    const m = (err as { message?: unknown; description?: unknown }).message;
+    const m = (err as { message?: unknown }).message;
     if (typeof m === "string") return m;
   }
   return String(err);
@@ -27,7 +37,7 @@ function errText(err: unknown): string {
  * this). Reconnects with an exponential backoff that resets on success.
  */
 export function connectRtm(handlers: RtmHandlers): () => void {
-  let socket: ReturnType<typeof io> | null = null;
+  let socket: Socket | null = null;
   let disposed = false;
   let retry = 0;
   let retryTimer: number | undefined;
@@ -43,9 +53,15 @@ export function connectRtm(handlers: RtmHandlers): () => void {
     if (disposed) return;
     try {
       const cfg = await getConfig();
-      handlers.onStatus("connecting");
-      socket = io(RTM_URL, {
-        path: "/",
+      const endpoints = await api<{ socket: { app: string } }>(
+        "GET",
+        "/plugin/connect/endpoints",
+      );
+      const url = new URL(endpoints.socket.app);
+
+      handlers.onStatus("connecting", "connecting…");
+      socket = io(url.origin, {
+        path: url.pathname || "/",
         transports: ["websocket"],
         reconnection: false, // we run our own polite backoff
       });
@@ -55,6 +71,7 @@ export function connectRtm(handlers: RtmHandlers): () => void {
         socket!.emit("authentication", {
           username: cfg.identifier,
           password: cfg.key,
+          tier: "plugin",
           events: EVENT_NAMESPACES,
         });
       });
@@ -64,14 +81,28 @@ export function connectRtm(handlers: RtmHandlers): () => void {
         handlers.onStatus("online");
       });
 
-      const activity = (evt: { website_id?: string; session_id?: string }) => {
-        if (evt?.website_id && evt?.session_id) {
-          handlers.onSessionActivity(evt.website_id, evt.session_id);
+      const activity = (evt: Record<string, unknown>) => {
+        const websiteId = evt["website_id"];
+        const sessionId = evt["session_id"];
+        if (typeof websiteId === "string" && typeof sessionId === "string") {
+          handlers.onSessionActivity({
+            websiteId,
+            sessionId,
+            from: typeof evt["from"] === "string" ? evt["from"] : undefined,
+            type: typeof evt["type"] === "string" ? evt["type"] : undefined,
+            content: evt["content"],
+            user: (evt["user"] as RtmActivity["user"]) ?? undefined,
+          });
         }
       };
       for (const ns of EVENT_NAMESPACES) {
         socket.on(ns, activity);
       }
+
+      socket.on("unauthorized", () => {
+        handlers.onStatus("offline", "authentication rejected");
+        socket?.disconnect();
+      });
 
       socket.on("disconnect", (reason?: string) => {
         console.warn("[rtm] disconnect:", reason);
@@ -85,7 +116,10 @@ export function connectRtm(handlers: RtmHandlers): () => void {
         scheduleReconnect();
       });
       socket.on("error", () => socket?.disconnect());
-    } catch {
+    } catch (e) {
+      const text = errText(e);
+      console.warn("[rtm] setup failed:", text);
+      handlers.onStatus("offline", text || "endpoint lookup failed");
       scheduleReconnect();
     }
   };

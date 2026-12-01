@@ -7,6 +7,7 @@ import {
   setConversationState,
 } from "./api";
 import { connectRtm } from "./rtm";
+import { notifyVisitorMessage } from "./notif";
 import type {
   Conversation,
   ConversationState,
@@ -48,7 +49,12 @@ export default function App() {
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState("");
+  const selectedRef = useRef<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    selectedRef.current = selected;
+  }, [selected]);
 
   const loadMessages = useCallback(async (sessionId: string) => {
     setLoadingMessages(true);
@@ -128,14 +134,21 @@ export default function App() {
         setRtmStatus(status);
         setRtmDetail(detail ?? "");
       },
-      onSessionActivity: (_websiteId, sessionId) => {
+      onSessionActivity: (act) => {
         // A conversation changed: refresh list order/state, and reload
         // messages if the affected session is open.
         loadConversations(1, false);
         setSelected((current) => {
-          if (current === sessionId) loadMessages(sessionId);
+          if (current === act.sessionId) loadMessages(act.sessionId);
           return current;
         });
+        // Notify about visitor messages that arrive out of view.
+        if (
+          act.from === "user" &&
+          (document.hidden || selectedRef.current !== act.sessionId)
+        ) {
+          notifyVisitorMessage(act);
+        }
       },
     });
     return disconnect;
