@@ -103,6 +103,7 @@ export default function App() {
   const [version, setVersion] = useState("");
   const [updateVersion, setUpdateVersion] = useState("");
   const selectedRef = useRef<string | null>(null);
+  const conversationsRef = useRef<Conversation[]>([]);
 
   useEffect(() => {
     getVersion()
@@ -120,6 +121,10 @@ export default function App() {
   useEffect(() => {
     selectedRef.current = selected;
   }, [selected]);
+
+  useEffect(() => {
+    conversationsRef.current = conversations;
+  }, [conversations]);
 
   const loadMessages = useCallback(async (sessionId: string) => {
     setLoadingMessages(true);
@@ -204,18 +209,24 @@ export default function App() {
         setRtmDetail(detail ?? "");
       },
       onSessionActivity: (act) => {
-        // A conversation changed: refresh list order/state, and reload
-        // messages if the affected session is open.
-        loadConversations(1, false);
-        setSelected((current) => {
-          if (current === act.session_id) loadMessages(act.session_id);
-          return current;
-        });
+        const isOpen = selectedRef.current === act.session_id;
+        const inView = isOpen && !document.hidden;
+
+        if (act.from === "user" && inView) {
+          // The visitor's message is on screen right now: acknowledge it,
+          // then refresh counters so list chip, tray badge and title clear.
+          markConversationRead(act.session_id)
+            .then(() => loadConversations(1, false))
+            .catch(() => {});
+        } else {
+          // A conversation changed elsewhere: refresh list order/state.
+          loadConversations(1, false);
+        }
+
+        if (isOpen) loadMessages(act.session_id);
+
         // Notify about visitor messages that arrive out of view.
-        if (
-          act.from === "user" &&
-          (document.hidden || selectedRef.current !== act.session_id)
-        ) {
+        if (act.from === "user" && !inView) {
           notifyVisitorMessage(act);
         }
       },
@@ -243,6 +254,24 @@ export default function App() {
   useEffect(() => {
     setUnread(unreadCount).catch((e) => console.warn("[tray] set_unread failed:", e));
   }, [unreadCount]);
+
+  // Restoring the window onto a conversation that gained messages while
+  // hidden counts as reading it.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.hidden) return;
+      const sid = selectedRef.current;
+      if (!sid) return;
+      const conv = conversationsRef.current.find((c) => c.session_id === sid);
+      if ((conv?.unread?.operator ?? 0) > 0) {
+        markConversationRead(sid)
+          .then(() => loadConversations(1, false))
+          .catch(() => {});
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [loadConversations]);
 
   return (
     <div className="app">
