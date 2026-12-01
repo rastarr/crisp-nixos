@@ -1,6 +1,6 @@
 [package]
 name = "crisp-nixos"
-version = "0.3.3"
+version = "0.3.4"
 description = "Crisp operator inbox desktop client for NixOS"
 edition = "2021"
 

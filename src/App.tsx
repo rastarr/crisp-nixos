@@ -13,6 +13,7 @@ import {
 } from "./api";
 import { connectRtm } from "./rtm";
 import { notifyVisitorMessage } from "./notif";
+import { gravatarUrl } from "./md5";
 import type {
   Conversation,
   ConversationState,
@@ -92,7 +93,10 @@ function locationText(c: Conversation): string {
 
 function Avatar({ c, size }: { c: Conversation; size: "sm" | "lg" }) {
   const name = conversationTitle(c);
-  const url = c.meta?.avatar?.trim();
+  // Crisp leaves meta.avatar empty for plain web-visitor sessions even when
+  // the visitor supplied an email; their web app falls back to Gravatar, so
+  // do the same (d=404 keeps missing gravatars as a clean failure).
+  const url = c.meta?.avatar?.trim() || gravatarUrl(c.meta?.email);
   // Remember which URL failed so a broken image degrades to a letter tile
   // instead of a broken-image glyph (and different conversations recover).
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
