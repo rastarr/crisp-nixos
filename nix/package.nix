@@ -19,6 +19,8 @@
   libsoup_3,
   dbus,
   libayatana-appindicator,
+  glib-networking,
+  cacert,
 }:
 
 let
@@ -35,7 +37,7 @@ in
 
 rustPlatform.buildRustPackage {
   pname = "crisp-nixos";
-  version = "0.3.2";
+  version = "0.3.3";
 
   inherit src;
   cargoRoot = "src-tauri";
@@ -47,7 +49,7 @@ rustPlatform.buildRustPackage {
 
   npmDeps = fetchNpmDeps {
     inherit src;
-    hash = "sha256-VtSOz/q1T9IKtX8Kvggd0lWYqNqccV4AqZPlg5PIn4I=";
+    hash = "sha256-O7qK7GIGKBF6jfM7cg+JanNP9ENRib5wQLVd5XHSNIE=";
   };
 
   nativeBuildInputs = [
@@ -69,6 +71,10 @@ rustPlatform.buildRustPackage {
     libsoup_3
     dbus
     libayatana-appindicator
+    # Provides libgiognutls.so; without it the WebKit webview has no TLS,
+    # so any https image/fetch inside the page fails. The package's setup
+    # hook adds its gio/modules to GIO_EXTRA_MODULES in the wrapper.
+    glib-networking
   ];
 
   # libappindicator-sys dlopen()s libayatana-appindicator3 at runtime for the
@@ -77,6 +83,11 @@ rustPlatform.buildRustPackage {
   # append to it in preFixup (the wrap itself runs later, in fixupOutputHooks).
   preFixup = ''
     gappsWrapperArgs+=(--prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath [ libayatana-appindicator ]}")
+    # WebKit's network process needs the glib-networking TLS/gnutls GIO
+    # module; without it every https request inside the webview fails
+    # (broken images, and the generic "websocket error" seen earlier).
+    gappsWrapperArgs+=(--prefix GIO_EXTRA_MODULES : "${glib-networking}/lib/gio/modules")
+    gappsWrapperArgs+=(--set-default SSL_CERT_FILE "${cacert}/etc/ssl/certs/ca-bundle.crt")
   '';
 
   # Runs at the source root: produce dist/ so tauri's build script can embed

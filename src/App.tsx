@@ -93,8 +93,20 @@ function locationText(c: Conversation): string {
 function Avatar({ c, size }: { c: Conversation; size: "sm" | "lg" }) {
   const name = conversationTitle(c);
   const url = c.meta?.avatar?.trim();
-  if (url) {
-    return <img className={`avatar ${size}`} src={url} alt="" referrerPolicy="no-referrer" />;
+  // Remember which URL failed so a broken image degrades to a letter tile
+  // instead of a broken-image glyph (and different conversations recover).
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+
+  if (url && failedUrl !== url) {
+    return (
+      <img
+        className={`avatar ${size}`}
+        src={url}
+        alt=""
+        referrerPolicy="no-referrer"
+        onError={() => setFailedUrl(url)}
+      />
+    );
   }
   return (
     <span className={`avatar ${size} letter`} aria-hidden="true">

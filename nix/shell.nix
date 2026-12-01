@@ -20,6 +20,7 @@
   libsoup_3,
   dbus,
   libayatana-appindicator,
+  glib-networking,
 }:
 
 mkShell {
@@ -42,6 +43,7 @@ mkShell {
     libsoup_3
     dbus
     libayatana-appindicator
+    glib-networking
   ];
 
   shellHook = ''
