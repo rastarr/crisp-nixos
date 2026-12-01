@@ -42,6 +42,7 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [rtmStatus, setRtmStatus] = useState<RtmStatus>("connecting");
+  const [rtmDetail, setRtmDetail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -123,7 +124,10 @@ export default function App() {
   useEffect(() => {
     loadConversations(1, false);
     const disconnect = connectRtm({
-      onStatus: setRtmStatus,
+      onStatus: (status, detail) => {
+        setRtmStatus(status);
+        setRtmDetail(detail ?? "");
+      },
       onSessionActivity: (_websiteId, sessionId) => {
         // A conversation changed: refresh list order/state, and reload
         // messages if the affected session is open.
@@ -164,7 +168,15 @@ export default function App() {
           ))}
         </nav>
         <div className="topbar-right">
-          <span className={`dot ${rtmStatus}`} title={`RTM: ${rtmStatus}`} />
+          <span
+            className={`dot ${rtmStatus}`}
+            title={`RTM: ${rtmStatus}${rtmDetail ? ` — ${rtmDetail}` : ""}`}
+          />
+          {rtmStatus !== "online" && rtmDetail && (
+            <span className="rtm-detail" title={rtmDetail}>
+              {rtmDetail}
+            </span>
+          )}
           <button className="ghost" onClick={() => loadConversations(1, false)}>
             Refresh
           </button>

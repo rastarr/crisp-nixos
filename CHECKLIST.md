@@ -12,9 +12,12 @@ Milestone tracker for crisp-nixos. Update status as work lands.
 - [x] Operator text replies
 - [x] Mark read / resolve
 - [x] RTM websocket (Socket.IO v2) with polite backoff
-- [ ] `nix build` green (npm deps hash pinned)
-- [ ] `npm run tauri dev` smoke test against a real token
-- [ ] First public commit pushed to github.com/rastarr/crisp-nixos
+- [x] `nix build` green (npm deps hash pinned)
+- [x] Smoke test against a real token: list + reply verified live
+      (2026-12-01, reply confirmed received in the Crisp web app)
+- [x] First public commit pushed to github.com/rastarr/crisp-nixos
+- [ ] RTM websocket live (REST green; socket connection still failing
+      on the dev box — in-app error detail added, awaiting console output)
 - [ ] README screenshot
 
 ## v2 — quality of life
@@ -36,3 +39,5 @@ Milestone tracker for crisp-nixos. Update status as work lands.
 - [ ] aarch64-linux build verified in CI
 - [ ] GitHub Actions: flake check + build on every push
 - [ ] Release tags with `nix run github:rastarr/crisp-nixos/vX.Y.Z` support
+      (process: bump 4 files — package.json, src-tauri/Cargo.toml,
+      src-tauri/tauri.conf.json, nix/package.nix — commit, tag, push)

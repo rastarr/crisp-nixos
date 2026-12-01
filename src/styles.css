@@ -96,6 +96,15 @@ body {
   background: var(--danger);
 }
 
+.rtm-detail {
+  color: var(--muted);
+  font-size: 11px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 button.ghost {
   background: transparent;
   border: 1px solid var(--border);

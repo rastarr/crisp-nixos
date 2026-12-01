@@ -18,7 +18,8 @@ customer chats without opening app.crisp.chat in a browser.
 ## Install (NixOS)
 
 ```console
-$ nix run github:rastarr/crisp-nixos
+$ nix run github:rastarr/crisp-nixos          # latest main
+$ nix run github:rastarr/crisp-nixos/v0.1.0   # pinned release tag
 ```
 
 Or add the flake to your system config:
@@ -80,6 +81,12 @@ Quota note: development tokens have a low daily REST quota (resettable on
 your Marketplace dashboard). Live updates come over the RTM websocket, which
 does not burn REST quota; the REST quota mostly funds loading history and
 sending replies.
+
+## Releases
+
+Versions are tagged `vX.Y.Z` and kept in sync across `package.json`,
+`src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `nix/package.nix`.
+To cut a release: bump all four, commit, `git tag vX.Y.Z`, push both.
 
 ## Roadmap
 

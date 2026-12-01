@@ -8,9 +8,18 @@ const RTM_URL = "https://app.relay.crisp.chat";
 const EVENT_NAMESPACES = ["message:send", "message:received", "message:updated"];
 
 export interface RtmHandlers {
-  onStatus: (status: RtmStatus) => void;
+  onStatus: (status: RtmStatus, detail?: string) => void;
   /** Any session-affecting event: refetch that conversation + its messages. */
   onSessionActivity: (websiteId: string, sessionId: string) => void;
+}
+
+function errText(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === "object" && err !== null) {
+    const m = (err as { message?: unknown; description?: unknown }).message;
+    if (typeof m === "string") return m;
+  }
+  return String(err);
 }
 
 /**
@@ -25,7 +34,6 @@ export function connectRtm(handlers: RtmHandlers): () => void {
 
   const scheduleReconnect = () => {
     if (disposed) return;
-    handlers.onStatus("offline");
     const delay = Math.min(30_000, 1_000 * 2 ** retry);
     retry += 1;
     retryTimer = window.setTimeout(connect, delay);
@@ -43,11 +51,11 @@ export function connectRtm(handlers: RtmHandlers): () => void {
       });
 
       socket.on("connect", () => {
+        handlers.onStatus("connecting", "authenticating…");
         socket!.emit("authentication", {
           username: cfg.identifier,
           password: cfg.key,
           events: EVENT_NAMESPACES,
-          rooms: [cfg.website_id],
         });
       });
 
@@ -67,10 +75,13 @@ export function connectRtm(handlers: RtmHandlers): () => void {
 
       socket.on("disconnect", (reason?: string) => {
         console.warn("[rtm] disconnect:", reason);
+        handlers.onStatus("offline", reason ?? "disconnected");
         scheduleReconnect();
       });
       socket.on("connect_error", (err?: unknown) => {
-        console.warn("[rtm] connect_error:", err);
+        const text = errText(err);
+        console.warn("[rtm] connect_error:", text);
+        handlers.onStatus("offline", text || "handshake failed");
         scheduleReconnect();
       });
       socket.on("error", () => socket?.disconnect());
