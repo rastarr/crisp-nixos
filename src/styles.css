@@ -420,6 +420,14 @@ button.ghost:hover {
   color: #cfe0ff;
 }
 
+.bubble-text code {
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
 /* In-app window controls: the compositor may not draw decorations. */
 .win-btn {
   background: transparent;

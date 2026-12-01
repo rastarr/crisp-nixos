@@ -55,6 +55,18 @@ fn window_hide(window: tauri::Window) {
     let _ = window.hide();
 }
 
+/// Open a web link in the system browser. Restricted to http(s) so the
+/// webview cannot be tricked into launching arbitrary commands.
+#[tauri::command]
+fn open_url(url: String) {
+    if !url.starts_with("http://") && !url.starts_with("https://") {
+        return;
+    }
+    if let Err(e) = std::process::Command::new("xdg-open").arg(&url).spawn() {
+        eprintln!("crisp-nixos: could not open {url}: {e}");
+    }
+}
+
 #[tauri::command]
 fn app_exit(app: tauri::AppHandle) {
     app.exit(0);
@@ -211,6 +223,7 @@ fn main() {
             get_config,
             api_request,
             window_hide,
+            open_url,
             app_exit,
             set_unread
         ])

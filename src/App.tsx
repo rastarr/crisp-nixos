@@ -10,10 +10,12 @@ import {
   setUnread,
   hideWindow,
   exitApp,
+  openUrl,
 } from "./api";
 import { connectRtm } from "./rtm";
 import { notifyVisitorMessage } from "./notif";
 import { gravatarUrl } from "./md5";
+import { renderRichText } from "./richtext";
 import type {
   Conversation,
   ConversationState,
@@ -464,11 +466,17 @@ export default function App() {
                         <div className="bubble-user">{m.user?.nickname ?? m.from}</div>
                         <div className="bubble-text">
                           {view.url ? (
-                            <a href={view.url} target="_blank" rel="noreferrer">
+                            <a
+                              href={view.url}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                openUrl(view.url!);
+                              }}
+                            >
                               {view.text}
                             </a>
                           ) : (
-                            view.text
+                            renderRichText(view.text, openUrl)
                           )}
                         </div>
                         <div className="bubble-time">{formatTime(m.timestamp)}</div>

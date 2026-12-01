@@ -21,6 +21,7 @@
   libayatana-appindicator,
   glib-networking,
   cacert,
+  xdg-utils,
 }:
 
 let
@@ -37,7 +38,7 @@ in
 
 rustPlatform.buildRustPackage {
   pname = "crisp-nixos";
-  version = "0.3.4";
+  version = "0.4.0";
 
   inherit src;
   cargoRoot = "src-tauri";
@@ -49,7 +50,7 @@ rustPlatform.buildRustPackage {
 
   npmDeps = fetchNpmDeps {
     inherit src;
-    hash = "sha256-X/NVzEE8kD0FMXz/6MdMeKqYU+L9o1f/H1loamjVpXo=";
+    hash = "sha256-N1fXF93Uus5SvowoPPY55+KrXB++nvVCKA/kUEKT+3E=";
   };
 
   nativeBuildInputs = [
@@ -88,6 +89,8 @@ rustPlatform.buildRustPackage {
     # (broken images, and the generic "websocket error" seen earlier).
     gappsWrapperArgs+=(--prefix GIO_EXTRA_MODULES : "${glib-networking}/lib/gio/modules")
     gappsWrapperArgs+=(--set-default SSL_CERT_FILE "${cacert}/etc/ssl/certs/ca-bundle.crt")
+    # Links in messages open in the system browser via xdg-open.
+    gappsWrapperArgs+=(--prefix PATH : "${lib.makeBinPath [ xdg-utils ]}")
   '';
 
   # Runs at the source root: produce dist/ so tauri's build script can embed

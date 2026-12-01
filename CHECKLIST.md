@@ -2,44 +2,43 @@
 
 Milestone tracker for crisp-nixos. Update status as work lands.
 
-## v1 — usable inbox (current)
+## v1 — usable inbox (released, v0.3.x)
 
 - [x] Scaffold Tauri 2 + React project
 - [x] REST proxy in Rust (Basic auth, X-Crisp-Tier, envelope unwrapping)
 - [x] Config loading from ~/.config/crisp-nixos/config.json
-- [x] Conversation list + filters + load-more
-- [x] Message history view
-- [x] Operator text replies
-- [x] Mark read / resolve
-- [x] RTM websocket (Socket.IO v2) with polite backoff
-- [x] `nix build` green (npm deps hash pinned)
-- [x] Smoke test against a real token: list + reply verified live
-      (2026-12-01, reply confirmed received in the Crisp web app)
-- [x] First public commit pushed to github.com/rastarr/crisp-nixos
-- [x] RTM websocket live — moved to Rust (Engine.IO v4 over
-      tokio-tungstenite) after webview sockets kept failing; verified with
-      `cargo run --example rtm_probe`: connected + authenticated
-- [x] Message types rendered (event/note as system lines, file/animation/
-      audio as links) instead of raw placeholders
-- [x] In-app window controls (hide to tray / quit), version in window title
-- [x] Tray unread badge (icon swap + tooltip count + count in window title)
-- [x] Webview TLS: glib-networking's gnutls GIO module + CA bundle are now
-      wired into the wrapper. Without them the webview had no HTTPS at all
-      (broken avatars; also the true root cause of the original webview
-      "websocket error"). Verified by screenshot: remote avatar renders.
-- [x] Mark-read fixed: PATCH body must be {from:"user", origin:"chat"}
-      (from:"operator" marks the opposite direction and returns 200 while
-      changing nothing); list refreshed afterwards so counters update
-- [x] Unread derives from unread.operator only; `visitor` is the visitor's
+- [x] Conversation list + state filters + load-more
+- [x] Message history view, operator replies, resolve
+- [x] Mark read (PATCH `{from:"user", origin:"chat"}` — `from:"operator"`
+      returns 200 but marks the opposite direction), counters refreshed after
+- [x] Unread derives from `unread.operator` only; `visitor` is the visitor's
       own unseen count and must not flag the conversation
-- [ ] README screenshot
+- [x] Live RTM in Rust (Engine.IO v4 over tokio-tungstenite), verified with
+      `cargo run --example rtm_probe`
+- [x] All message types rendered; markdown subset (bold/italic/code/links)
+      with links opening in the system browser
+- [x] In-app window controls (hide to tray / quit), version in window title
+- [x] Tray unread badge (icon swap + tooltip + count in window title)
+- [x] Webview TLS: glib-networking's gnutls GIO module + CA bundle in the
+      wrapper. Without them the webview had no HTTPS at all (broken avatars;
+      also the true root cause of the original webview "websocket error")
+- [x] Visitor avatar (Crisp image → Gravatar by email MD5 → letter tile) and
+      `City, Country` from `meta.device.geolocation`
+- [x] README screenshot (docs/screenshot.png)
+- [x] First public commit pushed to github.com/rastarr/crisp-nixos
+- [x] `nix build` green; smoke tests against a live workspace throughout
 
 ## v2 — quality of life
 
 - [x] Desktop notifications on new visitor messages
-- [x] System tray with close-to-tray (2026-12-01)
-- [ ] RTM fallback in Rust if webview-origin handshake is rejected
-- [ ] Inline image rendering (attachments currently link out)
+- [x] System tray with close-to-tray
+- [x] Update check against GitHub releases + upgrade docs
+- [ ] Config flag to disable the Gravatar lookup (privacy opt-out; see README
+      Privacy section)
+- [ ] Inline image rendering (attachments and animations currently link out)
+- [ ] Currency hint from visitor country (e.g. TH → THB) beside the location
+- [ ] Visitor local time (timezone offset already in the payload)
+- [ ] Segment chips from `meta.segments` in the list
 - [ ] Draft persistence per conversation
 - [ ] Multi-page conversation loading (proper infinite scroll)
 - [ ] Search conversations (REST search_query param)
@@ -47,11 +46,8 @@ Milestone tracker for crisp-nixos. Update status as work lands.
 
 ## v3 — packaging hardening
 
-- [ ] Strip `devtools` feature from tauri dep (currently left on for
-      release-build debugging of render/RTM issues)
-- [ ] Desktop entry + icon (bundle.active currently off)
-- [ ] aarch64-linux build verified in CI
-- [ ] GitHub Actions: flake check + build on every push
-- [ ] Release tags with `nix run github:rastarr/crisp-nixos/vX.Y.Z` support
-      (process: bump 4 files — package.json, src-tauri/Cargo.toml,
-      src-tauri/tauri.conf.json, nix/package.nix — commit, tag, push)
+- [ ] Strip `devtools` feature from the tauri dependency
+- [ ] Desktop entry + icon (`bundle.active` is currently false)
+- [ ] aarch64-linux build verified
+- [ ] GitHub Actions: `nix flake check` + build on every push
+- [ ] Optional: prebuilt binary cache for the flake

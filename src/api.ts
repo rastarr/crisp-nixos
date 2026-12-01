@@ -54,3 +54,6 @@ export const setUnread = (count: number) => invoke<void>("set_unread", { count }
 export const hideWindow = () => invoke<void>("window_hide");
 
 export const exitApp = () => invoke<void>("app_exit");
+
+/** Open a link in the system browser (http/https only). */
+export const openUrl = (url: string) => invoke<void>("open_url", { url }).catch(() => {});
