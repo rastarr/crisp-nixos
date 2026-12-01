@@ -73,6 +73,36 @@ function messageView(m: CrispMessage): MessageView {
   }
 }
 
+function countryName(code?: string): string {
+  if (!code) return "";
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** "Bangkok, Thailand" from the visitor's geolocation metadata. */
+function locationText(c: Conversation): string {
+  const geo = c.meta?.device?.geolocation;
+  const parts = [geo?.city, countryName(geo?.country)].filter(Boolean);
+  if (parts.length) return parts.join(", ");
+  return c.meta?.address ?? "";
+}
+
+function Avatar({ c, size }: { c: Conversation; size: "sm" | "lg" }) {
+  const name = conversationTitle(c);
+  const url = c.meta?.avatar?.trim();
+  if (url) {
+    return <img className={`avatar ${size}`} src={url} alt="" referrerPolicy="no-referrer" />;
+  }
+  return (
+    <span className={`avatar ${size} letter`} aria-hidden="true">
+      {name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
 function conversationTitle(c: Conversation): string {
   return c.meta?.nickname || c.meta?.email || c.session_id.slice(0, 8);
 }
@@ -353,6 +383,7 @@ export default function App() {
                 onClick={() => select(c.session_id)}
               >
                 <div className="conv-top">
+                  <Avatar c={c} size="sm" />
                   <span className="conv-name">{conversationTitle(c)}</span>
                   <span className="conv-time">{formatTime(c.updated_at)}</span>
                 </div>
@@ -375,12 +406,24 @@ export default function App() {
           {selected && (
             <>
               <div className="chat-header">
-                <span className="chat-title">
-                  {selectedConversation ? conversationTitle(selectedConversation) : selected}
-                </span>
-                {selectedConversation?.meta?.email && (
-                  <span className="chat-email">{selectedConversation.meta.email}</span>
-                )}
+                {selectedConversation && <Avatar c={selectedConversation} size="lg" />}
+                <div className="chat-id">
+                  <div className="chat-title">
+                    {selectedConversation
+                      ? conversationTitle(selectedConversation)
+                      : selected}
+                  </div>
+                  {selectedConversation && (
+                    <div className="chat-sub">
+                      {[
+                        selectedConversation.meta?.email,
+                        locationText(selectedConversation),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </div>
+                  )}
+                </div>
                 {selectedConversation && selectedConversation.state !== "resolved" && (
                   <button className="ghost" onClick={resolve}>
                     Resolve

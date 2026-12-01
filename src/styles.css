@@ -258,6 +258,50 @@ button.ghost:hover {
   font-weight: 600;
 }
 
+.chat-id {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-sub {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Avatar: real image when Crisp has one, else a letter tile. */
+.avatar {
+  border-radius: 50%;
+  background: var(--panel-2);
+  object-fit: cover;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.avatar.letter {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.avatar.sm {
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+  margin-right: 8px;
+}
+
+.avatar.lg {
+  width: 38px;
+  height: 38px;
+  font-size: 16px;
+}
+
 .chat-email {
   color: var(--muted);
 }

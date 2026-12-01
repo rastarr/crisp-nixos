@@ -9,6 +9,20 @@ export interface CrispConfig {
 
 export type ConversationState = "pending" | "unresolved" | "resolved";
 
+export interface ConversationGeo {
+  country?: string; // ISO 3166-1 alpha-2, e.g. "TH"
+  region?: string;
+  city?: string;
+  coordinates?: { latitude?: number; longitude?: number };
+}
+
+export interface ConversationDevice {
+  geolocation?: ConversationGeo;
+  locales?: string[];
+  timezone?: number;
+  system?: { os?: { name?: string }; browser?: { name?: string; version?: string } };
+}
+
 export interface ConversationMeta {
   nickname?: string;
   email?: string;
@@ -16,6 +30,8 @@ export interface ConversationMeta {
   address?: string;
   avatar?: string;
   segments?: string[];
+  device?: ConversationDevice;
+  data?: Record<string, string | number | boolean>;
 }
 
 export interface Conversation {
