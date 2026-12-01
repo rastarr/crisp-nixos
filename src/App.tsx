@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import {
   listConversations,
   getMessages,
@@ -49,7 +50,14 @@ export default function App() {
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState("");
+  const [version, setVersion] = useState("");
   const selectedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    getVersion()
+      .then(setVersion)
+      .catch(() => {});
+  }, []);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -168,7 +176,10 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <span className="brand">Crisp for NixOS</span>
+        <span className="brand">
+          Crisp for NixOS
+          {version && <span className="version">v{version}</span>}
+        </span>
         <nav className="tabs">
           {FILTERS.map((f) => (
             <button

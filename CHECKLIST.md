@@ -22,9 +22,9 @@ Milestone tracker for crisp-nixos. Update status as work lands.
 
 ## v2 — quality of life
 
+- [x] Desktop notifications on new visitor messages
+- [x] System tray with close-to-tray (2026-12-01)
 - [ ] RTM fallback in Rust if webview-origin handshake is rejected
-      (rust-socketio with Engine.IO v3 / Socket.IO v2 protocol)
-- [ ] Desktop notifications on new visitor messages
 - [ ] Attachment + image message rendering (v1 shows a [type] placeholder)
 - [ ] Draft persistence per conversation
 - [ ] Multi-page conversation loading (proper infinite scroll)

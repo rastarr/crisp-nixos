@@ -19,6 +19,7 @@
   librsvg,
   libsoup_3,
   dbus,
+  libayatana-appindicator,
 }:
 
 mkShell {
@@ -40,6 +41,7 @@ mkShell {
     librsvg
     libsoup_3
     dbus
+    libayatana-appindicator
   ];
 
   shellHook = ''

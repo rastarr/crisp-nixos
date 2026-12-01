@@ -2,7 +2,10 @@
 
 mod crisp;
 
-use std::sync::Mutex;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Mutex,
+};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -13,6 +16,10 @@ struct AppState {
     config: Mutex<Option<crisp::Config>>,
     client: reqwest::Client,
 }
+
+/// Whether a tray icon could be created. Close-to-tray is only enabled when
+/// a tray exists, otherwise closing would hide the window with no way back.
+struct TrayAvailable(AtomicBool);
 
 fn ensure_config(state: &AppState) -> Result<crisp::Config, String> {
     let mut guard = state.config.lock().map_err(|e| e.to_string())?;
@@ -48,6 +55,56 @@ fn show_main_window(app: &tauri::AppHandle) {
     }
 }
 
+/// Tray creation panics rather than erroring when libayatana-appindicator3 is
+/// missing (libappindicator-sys dlopen failure). Catch it so the app still
+/// runs, just without a tray.
+fn try_build_tray(app: &tauri::App) -> bool {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> tauri::Result<()> {
+        let show = MenuItem::with_id(app, "show", "Show", true, None::<&str>)?;
+        let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+        let menu = Menu::with_items(app, &[&show, &quit])?;
+
+        TrayIconBuilder::new()
+            .tooltip("Crisp for NixOS")
+            .icon(tauri::include_image!("icons/icon.png"))
+            .menu(&menu)
+            .show_menu_on_left_click(false)
+            .on_menu_event(|app, event| match event.id.as_ref() {
+                "show" => show_main_window(app),
+                "quit" => app.exit(0),
+                _ => {}
+            })
+            .on_tray_icon_event(|tray, event| {
+                if let TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } = event
+                {
+                    show_main_window(tray.app_handle());
+                }
+            })
+            .build(app)?;
+
+        Ok(())
+    }));
+
+    match result {
+        Ok(Ok(())) => true,
+        Ok(Err(e)) => {
+            eprintln!("crisp-nixos: tray icon unavailable ({e}); close-to-tray disabled");
+            false
+        }
+        Err(_) => {
+            eprintln!(
+                "crisp-nixos: tray icon unavailable (libayatana-appindicator3 not loadable); \
+                 close-to-tray disabled. Install libayatana-appindicator to enable it."
+            );
+            false
+        }
+    }
+}
+
 fn main() {
     // Hybrid-GPU systems (e.g. AMD + NVIDIA + Intel) often fail WebKitGTK's
     // DMABUF renderer with "Failed to create GBM buffer" and a blank white
@@ -57,7 +114,7 @@ fn main() {
     }
 
     let client = reqwest::Client::builder()
-        .user_agent("crisp-nixos/0.2.0")
+        .user_agent(concat!("crisp-nixos/", env!("CARGO_PKG_VERSION")))
         .build()
         .expect("failed to build HTTP client");
 
@@ -67,42 +124,26 @@ fn main() {
             config: Mutex::new(None),
             client,
         })
+        .manage(TrayAvailable(AtomicBool::new(false)))
         .invoke_handler(tauri::generate_handler![get_config, api_request])
         .setup(|app| {
-            // Tray: click restores the window; menu offers Show/Quit.
-            let show = MenuItem::with_id(app, "show", "Show", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &quit])?;
-
-            TrayIconBuilder::new()
-                .tooltip("Crisp for NixOS")
-                .icon(tauri::include_image!("icons/icon.png"))
-                .menu(&menu)
-                .show_menu_on_left_click(false)
-                .on_menu_event(|app, event| match event.id.as_ref() {
-                    "show" => show_main_window(app),
-                    "quit" => app.exit(0),
-                    _ => {}
-                })
-                .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click {
-                        button: MouseButton::Left,
-                        button_state: MouseButtonState::Up,
-                        ..
-                    } = event
-                    {
-                        show_main_window(tray.app_handle());
-                    }
-                })
-                .build(app)?;
-
+            let ok = try_build_tray(app);
+            app.state::<TrayAvailable>()
+                .0
+                .store(ok, Ordering::Relaxed);
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing the window hides to tray instead of exiting.
             if let WindowEvent::CloseRequested { api, .. } = event {
-                let _ = window.hide();
-                api.prevent_close();
+                if window
+                    .app_handle()
+                    .state::<TrayAvailable>()
+                    .0
+                    .load(Ordering::Relaxed)
+                {
+                    let _ = window.hide();
+                    api.prevent_close();
+                }
             }
         })
         .run(tauri::generate_context!())

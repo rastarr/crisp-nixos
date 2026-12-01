@@ -14,6 +14,10 @@ customer chats without opening app.crisp.chat in a browser.
 - Reply to visitors as an operator
 - Mark conversations read, resolve conversations
 - Live updates over a single RTM websocket connection (no quota-burning polls)
+- System tray: closing the window keeps the app running (Show / Quit in the
+  tray menu); needs `libayatana-appindicator`, bundled by the flake
+- Desktop notifications for visitor messages that arrive while the window is
+  hidden or on another conversation
 
 ## Install (NixOS)
 
@@ -60,6 +64,7 @@ tauri dev`.
 | Symptom | Fix |
 | --- | --- |
 | Blank white window, `Failed to create GBM buffer` in logs | The app already forces `WEBKIT_DISABLE_DMABUF_RENDERER=1` (hybrid-GPU workaround). To fall back further: `WEBKIT_DISABLE_COMPOSITING_MODE=1 nix run .` |
+| `Failed to load ayatana-appindicator3 or appindicator3 dynamic library` | Tray needs `libayatana-appindicator` on the library path. The flake bundles it; non-nix builds need the distro package (or the app still runs, just without a tray). |
 | Conversations never load | Config missing or wrong; the error banner names the config path it tried. |
 | RTM dot never green | Re-check token values; keep only one instance running. |
 

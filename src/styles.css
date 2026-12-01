@@ -51,6 +51,14 @@ body {
   white-space: nowrap;
 }
 
+.version {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 11px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
 .tabs {
   display: flex;
   gap: 4px;

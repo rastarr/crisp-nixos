@@ -18,6 +18,7 @@
   librsvg,
   libsoup_3,
   dbus,
+  libayatana-appindicator,
 }:
 
 let
@@ -34,7 +35,7 @@ in
 
 rustPlatform.buildRustPackage {
   pname = "crisp-nixos";
-  version = "0.2.0";
+  version = "0.2.1";
 
   inherit src;
   cargoRoot = "src-tauri";
@@ -46,7 +47,7 @@ rustPlatform.buildRustPackage {
 
   npmDeps = fetchNpmDeps {
     inherit src;
-    hash = "sha256-zu55Tl3/vgvenip0+AWbgf/vLf1jGyWpxIhCvJhQK3o=";
+    hash = "sha256-eDXqvK5FEWziz/z7kU4rJqMO003iVh9nUUJAco49sOc=";
   };
 
   nativeBuildInputs = [
@@ -67,7 +68,16 @@ rustPlatform.buildRustPackage {
     librsvg
     libsoup_3
     dbus
+    libayatana-appindicator
   ];
+
+  # libappindicator-sys dlopen()s libayatana-appindicator3 at runtime for the
+  # tray icon, and our binary carries no RUNPATH, so put the lib on
+  # LD_LIBRARY_PATH. The gapps hook resets gappsWrapperArgs at load time, so
+  # append to it in preFixup (the wrap itself runs later, in fixupOutputHooks).
+  preFixup = ''
+    gappsWrapperArgs+=(--prefix LD_LIBRARY_PATH : "${lib.makeLibraryPath [ libayatana-appindicator ]}")
+  '';
 
   # Runs at the source root: produce dist/ so tauri's build script can embed
   # it. buildAndTestSubdir is entered after preBuild.
