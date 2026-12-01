@@ -46,7 +46,7 @@ rustPlatform.buildRustPackage {
 
   npmDeps = fetchNpmDeps {
     inherit src;
-    hash = "sha256-CYJg5zKMK0Srgz/oDCu2e46RX1EkYHwX9lcj/HPfkG8=";
+    hash = "sha256-zu55Tl3/vgvenip0+AWbgf/vLf1jGyWpxIhCvJhQK3o=";
   };
 
   nativeBuildInputs = [
