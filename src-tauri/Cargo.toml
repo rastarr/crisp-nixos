@@ -7,6 +7,13 @@ edition = "2021"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[features]
+# Production builds must compile tauri WITH this feature so assets from
+# frontendDist get embedded and the devUrl is ignored. Enabled by the nix
+# derivation (buildFeatures) and by `tauri build`; `tauri dev` stays on
+# the Vite dev server.
+custom-protocol = ["tauri/custom-protocol"]
+
 [dependencies]
 # devtools: webview inspector stays available in release builds while the
 # app is young (debugging blank-screen / RTM issues). Strip before 1.0.

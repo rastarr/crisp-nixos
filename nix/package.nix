@@ -39,6 +39,9 @@ rustPlatform.buildRustPackage {
   inherit src;
   cargoRoot = "src-tauri";
   buildAndTestSubdir = "src-tauri";
+  # Compiles tauri with custom-protocol so the release binary embeds
+  # dist/ instead of loading the Vite devUrl.
+  buildFeatures = [ "custom-protocol" ];
   cargoLock.lockFile = ../src-tauri/Cargo.lock;
 
   npmDeps = fetchNpmDeps {
