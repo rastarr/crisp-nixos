@@ -30,6 +30,8 @@ Milestone tracker for crisp-nixos. Update status as work lands.
 
 ## v3 — packaging hardening
 
+- [ ] Strip `devtools` feature from tauri dep (currently left on for
+      release-build debugging of render/RTM issues)
 - [ ] Desktop entry + icon (bundle.active currently off)
 - [ ] aarch64-linux build verified in CI
 - [ ] GitHub Actions: flake check + build on every push

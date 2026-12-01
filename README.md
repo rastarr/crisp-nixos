@@ -54,6 +54,14 @@ On non-NixOS Linux: install node, rustup, and the debian-style package
 `libwebkit2gtk-4.1-dev` plus `build-essential`, then `npm install && npm run
 tauri dev`.
 
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| Blank white window, `Failed to create GBM buffer` in logs | The app already forces `WEBKIT_DISABLE_DMABUF_RENDERER=1` (hybrid-GPU workaround). To fall back further: `WEBKIT_DISABLE_COMPOSITING_MODE=1 nix run .` |
+| Conversations never load | Config missing or wrong; the error banner names the config path it tried. |
+| RTM dot never green | Re-check token values; keep only one instance running. |
+
 ## Configuration
 
 | Key          | Meaning                                       |
