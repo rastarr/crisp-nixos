@@ -60,23 +60,54 @@ fn app_exit(app: tauri::AppHandle) {
     app.exit(0);
 }
 
-/// Tray reflects unread state: badge icon + tooltip with the count.
+/// Tray reflects unread state: badge icon + tooltip with the count. The
+/// window title carries the count too, so the state is visible even on
+/// panels that cache tray pixmaps.
 #[tauri::command]
-fn set_unread(state: tauri::State<TrayHandle>, count: u32) {
-    let Ok(guard) = state.0.lock() else { return };
-    let Some(tray) = guard.as_ref() else { return };
-    let _ = tray.set_tooltip(Some(if count == 0 {
-        "Crisp for NixOS".to_string()
+fn set_unread(app: tauri::AppHandle, state: tauri::State<TrayHandle>, count: u32) {
+    let base = format!("Crisp for NixOS v{}", env!("CARGO_PKG_VERSION"));
+
+    if let Some(window) = app.get_webview_window("main") {
+        let title = if count == 0 {
+            base.clone()
+        } else {
+            format!("({count}) {base}")
+        };
+        if let Err(e) = window.set_title(&title) {
+            eprintln!("crisp-nixos: set_title failed: {e}");
+        }
+    }
+
+    let Ok(guard) = state.0.lock() else {
+        eprintln!("crisp-nixos: tray state lock poisoned");
+        return;
+    };
+    let Some(tray) = guard.as_ref() else {
+        eprintln!("crisp-nixos: set_unread: no tray icon");
+        return;
+    };
+
+    let tip = if count == 0 {
+        base
     } else {
-        format!("Crisp for NixOS — {count} unread")
-    }));
+        format!("{base} — {count} unread")
+    };
+    if let Err(e) = tray.set_tooltip(Some(tip)) {
+        eprintln!("crisp-nixos: tray tooltip failed: {e}");
+    }
+
     let bytes: &[u8] = if count > 0 {
         include_bytes!("../icons/icon-unread.png")
     } else {
         include_bytes!("../icons/icon.png")
     };
-    if let Ok(img) = tauri::image::Image::from_bytes(bytes) {
-        let _ = tray.set_icon(Some(img));
+    match tauri::image::Image::from_bytes(bytes) {
+        Ok(img) => {
+            if let Err(e) = tray.set_icon(Some(img)) {
+                eprintln!("crisp-nixos: tray icon swap failed: {e}");
+            }
+        }
+        Err(e) => eprintln!("crisp-nixos: tray icon decode failed: {e}"),
     }
 }
 

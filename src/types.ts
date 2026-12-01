@@ -7,7 +7,7 @@ export interface CrispConfig {
   website_id: string;
 }
 
-export type ConversationState = "new" | "on-going" | "pending" | "resolved";
+export type ConversationState = "pending" | "unresolved" | "resolved";
 
 export interface ConversationMeta {
   nickname?: string;
@@ -28,7 +28,9 @@ export interface Conversation {
   created_at: number;
   updated_at: number;
   meta?: ConversationMeta;
-  unread?: Record<string, number>;
+  /** Per-participant counters. Only `operator` means "we have unread
+   * messages"; `visitor` counts what the visitor has not seen. */
+  unread?: { operator?: number; visitor?: number };
 }
 
 export type MessageFrom = "user" | "operator";

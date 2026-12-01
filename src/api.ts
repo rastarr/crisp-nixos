@@ -36,8 +36,14 @@ export const sendMessageText = (sessionId: string, text: string) =>
     { type: "text", from: "operator", origin: "chat", content: text },
   );
 
+// `from` names whose messages we are marking read: "user" = the visitor's
+// messages were read by us. from:"operator" means the opposite direction and
+// leaves the operator unread counter untouched.
 export const markConversationRead = (sessionId: string) =>
-  api<boolean>("PATCH", `/website/{website_id}/conversation/${sessionId}/read`, {});
+  api<boolean>("PATCH", `/website/{website_id}/conversation/${sessionId}/read`, {
+    from: "user",
+    origin: "chat",
+  });
 
 export const setConversationState = (sessionId: string, state: string) =>
   api<boolean>("PATCH", `/website/{website_id}/conversation/${sessionId}/state`, { state });

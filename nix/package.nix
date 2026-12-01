@@ -35,7 +35,7 @@ in
 
 rustPlatform.buildRustPackage {
   pname = "crisp-nixos";
-  version = "0.2.2";
+  version = "0.2.3";
 
   inherit src;
   cargoRoot = "src-tauri";
@@ -47,7 +47,7 @@ rustPlatform.buildRustPackage {
 
   npmDeps = fetchNpmDeps {
     inherit src;
-    hash = "sha256-NFq0XHmn9ZqBzKNNAkdG5QfHP+/Vg9NHytrt02gnjf0=";
+    hash = "sha256-Dr/vdva9+DeFcSWv3hKGoPztGq1JGBd5CjBIxZdAoOQ=";
   };
 
   nativeBuildInputs = [

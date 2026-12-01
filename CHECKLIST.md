@@ -22,7 +22,12 @@ Milestone tracker for crisp-nixos. Update status as work lands.
 - [x] Message types rendered (event/note as system lines, file/animation/
       audio as links) instead of raw placeholders
 - [x] In-app window controls (hide to tray / quit), version in window title
-- [x] Tray unread badge (icon swap + tooltip count)
+- [x] Tray unread badge (icon swap + tooltip count + count in window title)
+- [x] Mark-read fixed: PATCH body must be {from:"user", origin:"chat"}
+      (from:"operator" marks the opposite direction and returns 200 while
+      changing nothing); list refreshed afterwards so counters update
+- [x] Unread derives from unread.operator only; `visitor` is the visitor's
+      own unseen count and must not flag the conversation
 - [ ] README screenshot
 
 ## v2 — quality of life

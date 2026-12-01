@@ -20,12 +20,21 @@ import type {
 } from "./types";
 
 type Filter = "all" | ConversationState;
-const FILTERS: Filter[] = ["all", "new", "on-going", "pending", "resolved"];
+const FILTERS: Filter[] = ["all", "pending", "unresolved", "resolved"];
 
 interface MessageView {
   kind: "bubble" | "system";
   text: string;
   url?: string;
+}
+
+/** Crisp events usually carry only a namespace, e.g. "state:resolved". */
+function eventText(text?: string, namespace?: string): string {
+  if (text) return text;
+  if (!namespace) return "event";
+  const [scope, action] = namespace.split(":");
+  if (scope === "state" && action) return `Conversation ${action}`;
+  return namespace.split(":").join(" ");
 }
 
 /** Map every Crisp message type to something readable; system events are
@@ -43,7 +52,7 @@ function messageView(m: CrispMessage): MessageView {
 
   switch (m.type) {
     case "event":
-      return { kind: "system", text: c?.text ?? c?.namespace ?? "event" };
+      return { kind: "system", text: eventText(c?.text, c?.namespace) };
     case "note":
       return { kind: "system", text: c?.text ?? "note" };
     case "file":
@@ -138,11 +147,14 @@ export default function App() {
       await loadMessages(sessionId);
       try {
         await markConversationRead(sessionId);
+        // The list carries the operator unread counters; refresh so the
+        // badge and tray reflect what was just marked read.
+        await loadConversations(1, false);
       } catch {
         /* non-fatal */
       }
     },
-    [loadMessages],
+    [loadMessages, loadConversations],
   );
 
   const send = useCallback(async () => {
@@ -153,12 +165,13 @@ export default function App() {
       await sendMessageText(selected, text);
       setDraft("");
       await loadMessages(selected);
+      await loadConversations(1, false);
     } catch (e) {
       setError(String(e));
     } finally {
       setSending(false);
     }
-  }, [draft, selected, sending, loadMessages]);
+  }, [draft, selected, sending, loadMessages, loadConversations]);
 
   const resolve = useCallback(async () => {
     if (!selected) return;
@@ -214,13 +227,13 @@ export default function App() {
   const selectedConversation = conversations.find((c) => c.session_id === selected) ?? null;
 
   const unreadCount = useMemo(
-    () => conversations.filter((c) => Object.values(c.unread ?? {}).some((n) => n > 0)).length,
+    () => conversations.filter((c) => (c.unread?.operator ?? 0) > 0).length,
     [conversations],
   );
 
   // Tray badge + tooltip follow the unread count.
   useEffect(() => {
-    setUnread(unreadCount).catch(() => {});
+    setUnread(unreadCount).catch((e) => console.warn("[tray] set_unread failed:", e));
   }, [unreadCount]);
 
   return (
@@ -287,7 +300,7 @@ export default function App() {
             <div className="placeholder">No conversations.</div>
           )}
           {visible.map((c) => {
-            const unread = Object.values(c.unread ?? {}).some((n) => n > 0);
+            const unread = (c.unread?.operator ?? 0) > 0;
             return (
               <button
                 key={c.session_id}
