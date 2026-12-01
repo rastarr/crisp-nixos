@@ -9,3 +9,7 @@ config.json
 *.log
 .DS_Store
 scratchpad.txt
+
+# nix build symlinks
+result
+result-*
